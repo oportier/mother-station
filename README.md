@@ -59,8 +59,8 @@ sudo bash deploy/install.sh --address 192.168.0.10
 creates a `mother-station` service, a settings file `/etc/mother-station/config.toml`, and asks for
 the web interface password.
 
-Options: `--import DIR` (data from the 2026 prototype), `--library DIR` (your own sound library, see
-[docs/library.md](docs/library.md)), `--setup-if none` (no setup port), `--lan-if`, `--port`.
+Options: `--import DIR` (data from the 2026 prototype), `--library DIR` (your own sound library; [docs/library.md](docs/library.md)
+shows how to download the original one), `--setup-if none` (no setup port), `--lan-if`, `--port`.
 Uninstall: `sudo bash deploy/uninstall.sh` (add `--purge` to delete the data).
 
 ### Moving a Mother to the station

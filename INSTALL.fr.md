@@ -41,7 +41,21 @@ cd mother-station
 Sans git, téléchargez l'archive ZIP du dépôt (bouton « Code » puis « Download ZIP » sur GitHub),
 décompressez-la et ouvrez un terminal dans le dossier `mother-station`.
 
-> Le dépôt est encore privé : il faut y avoir été invité.
+### Récupérer les sons et animations (conseillé)
+
+Mother station ne contient **aucun son** : les fichiers d'origine appartiennent à leurs auteurs. Une
+Mother qui a gardé les siens n'en a pas besoin ; une Mother **neuve ou réinitialisée** reste muette
+sans eux, et le tableau de bord ne peut pas les jouer. Ils sont publiés par le projet
+[freemother](https://github.com/ccarlo64/freemother) ; téléchargez-les vous-même, sous votre
+responsabilité, dans le dossier `mother-station` :
+
+```bash
+curl -L -o sound_e_animation.zip https://raw.githubusercontent.com/ccarlo64/freemother/d5ffdec4078525f90d4be4db868c2b4c1b7a1f9e/ver_11/sound_e_animation.zip
+unzip sound_e_animation.zip
+```
+
+Le dossier `sound_e_animation` ainsi créé n'est jamais envoyé sur git. Vérification de l'archive et
+détails : [docs/library.md](docs/library.md).
 
 ## 2. Raspberry Pi (recommandé)
 
@@ -67,7 +81,9 @@ Son port **Ethernet** (`eth0`) reste libre pour installer les Mother neuves.
 ```bash
 git clone https://github.com/oportier/mother-station.git
 cd mother-station
-sudo bash deploy/install.sh --address 192.168.0.10
+curl -L -o sound_e_animation.zip https://raw.githubusercontent.com/ccarlo64/freemother/d5ffdec4078525f90d4be4db868c2b4c1b7a1f9e/ver_11/sound_e_animation.zip
+unzip sound_e_animation.zip
+sudo bash deploy/install.sh --address 192.168.0.10 --library sound_e_animation
 ```
 
 L'installateur :
@@ -75,6 +91,7 @@ L'installateur :
 - installe Python, `dnsmasq` et `nftables` si besoin ;
 - copie le programme dans `/opt/mother-station` et les données dans `/var/lib/mother-station` ;
 - écrit les réglages dans `/etc/mother-station/config.toml` ;
+- copie les sons et animations (`--library`) dans `/var/lib/mother-station/library` ;
 - prépare le **port d'installation** sur `eth0` (réseau `192.168.50.x`), pour les Mother neuves ;
 - crée et démarre le service `mother-station`, qui redémarre tout seul avec le Pi ;
 - vous demande le **mot de passe** de l'interface.
@@ -86,7 +103,9 @@ Options utiles :
 | `--address IP` | adresse du Pi sur votre réseau (obligatoire) |
 | `--lan-if IF` | interface reliée à la box (par défaut `wlan0` ; `eth0` si le Pi est en câble) |
 | `--setup-if IF` | port d'installation des Mother (par défaut `eth0`) ; `none` pour s'en passer, obligatoire si le Pi est relié à la box par `eth0` |
-| `--library DOSSIER` | votre bibliothèque de sons et d'animations (voir [docs/library.md](docs/library.md)) |
+| `--library DOSSIER` | votre bibliothèque de sons et d'animations (voir [docs/library.md](docs/library.md), qui donne la commande pour télécharger celle d'origine) |
+| `--data DOSSIER` | reprendre les données d'une autre station (voir « Déménager une station ») |
+| `--rfxcom PORT` | récepteur radio 433 MHz RFXCOM : `auto` ou son port (voir « Sondes radio ») |
 | `--import DOSSIER` | reprendre les données du prototype de 2026 (`mother.db`, `applications.json`) |
 | `--port N` | port HTTP (par défaut 80 ; une Mother appelle le port 80) |
 
@@ -99,7 +118,8 @@ sudo systemctl restart mother-station         # après une modification de confi
 ```
 
 **Mettre à jour** : `cd mother-station && git pull && sudo bash deploy/install.sh --address 192.168.0.10`.
-Vos réglages (`config.toml`) et vos données sont conservés.
+Vos réglages (`config.toml`), vos données et votre bibliothèque de sons sont conservés : inutile de
+redonner `--library` ou `--data`.
 
 **Sauvegarder** : copiez le dossier `/var/lib/mother-station` (base de données et mot de passe).
 
@@ -112,8 +132,18 @@ d'installation, NetworkManager n'est pas nécessaire :
 
 ```bash
 ip -br addr                                   # repérez l'interface reliée à la box (eth0, enp3s0, wlan0…)
-sudo bash deploy/install.sh --address 192.168.0.10 --lan-if enp3s0 --setup-if none
+sudo bash deploy/install.sh --address 192.168.0.10 --lan-if enp3s0 --setup-if none --library sound_e_animation
 ```
+
+Points testés sur un mini PC Ubuntu et un Intel Compute Stick sous Debian 13 :
+
+- **Pas de serveur SSH** après une installation de bureau : `sudo apt install -y openssh-server`, puis
+  connectez-vous depuis votre ordinateur (`ssh utilisateur@adresse`), où le copier-coller fonctionne.
+- **Machine en Wi-Fi seulement** : donnez son interface Wi-Fi (`--lan-if wlp2s0`, nom donné par
+  `ip -br addr`) et coupez l'économie d'énergie du Wi-Fi, qui rend la connexion de la Mother instable.
+  Avec NetworkManager : `nmcli connection modify "NOM_DU_RESEAU" 802-11-wireless.powersave 2`.
+- **Un dépôt tiers en erreur** (`apt-get update` qui échoue sur un PPA) n'arrête plus l'installation :
+  elle continue avec un avertissement.
 
 Sur une autre distribution (Fedora, Arch…), lancez la station à la main (voir la section macOS, les
 commandes sont les mêmes), ou adaptez le fichier `deploy/mother-station.service` : il donne le droit
@@ -124,11 +154,13 @@ Si un pare-feu est actif, ouvrez le port 80 **pour votre réseau local seulement
 
 ### Déménager une station (d'un Mac vers un Pi ou un mini PC)
 
-1. Sur l'ancienne machine, relancez la station avec la **nouvelle adresse** pour que la Mother la
-   mémorise (`MOTHER_STATION_PUBLIC_ADDRESS=192.168.0.20`), attendez qu'elle se reconnecte, puis
-   **arrêtez la station** (Ctrl+C).
+1. Le plus simple : donnez à la nouvelle machine **la même adresse** que l'ancienne, réservée dans la
+   box ; la Mother n'a rien à réapprendre. Sinon, sur l'ancienne machine, relancez la station avec la
+   **nouvelle adresse** pour que la Mother la mémorise (`MOTHER_STATION_PUBLIC_ADDRESS=192.168.0.20`),
+   attendez qu'elle se reconnecte, puis **arrêtez la station** (Ctrl+C) et ne la relancez plus.
 2. Préparez le paquet (programme, données, bibliothèque de sons) :
-   `bash deploy/pack.sh --data ./data --library ./sound_e_animation`
+   `bash deploy/pack.sh --data ./data --library ./sound_e_animation` (les messages personnels de
+   `data/sounds` sont emportés avec les données)
 3. Copiez `mother-station-pack.tgz` sur la nouvelle machine, puis :
    ```bash
    tar -xzf mother-station-pack.tgz && cd mother-station
@@ -172,8 +204,8 @@ il n'est pas envoyé sur git :
 data_dir = "./data"
 # Adresse que les Mother doivent mémoriser (celle du Mac). Vide : la Mother garde la sienne.
 public_address = "192.168.0.10"
-# Facultatif : votre bibliothèque de sons (voir docs/library.md)
-# library_dir = "../sound_e_animation"
+# Sons et animations, téléchargés comme indiqué en section 1 (voir docs/library.md)
+library_dir = "./sound_e_animation"
 ```
 
 ### 4.3 Lancer
@@ -268,13 +300,19 @@ Une Mother mémorise l'adresse de son serveur (`serverUrl`). Deux cas :
     Ethernet du Pi, ouvrez `http://<adresse du Pi>/setup` et suivez les étapes. La station répond à sa
     recherche et lui donne son adresse sur votre réseau. Rebranchez ensuite la Mother sur votre box.
     `public_address` doit être renseigné (l'installateur le fait avec `--address`).
-  - Sur **macOS, Windows ou Linux sans port d'installation**, ce n'est pas possible simplement : la
-    Mother interroge directement le DNS de Google (8.8.8.8), donc un réglage DNS de votre box ne
-    suffit pas. Utilisez un Raspberry Pi, ou une machine Linux avec un second port Ethernet
-    installée avec `deploy/install.sh` et son port d'installation.
+  - Sur **macOS ou Linux sans port d'installation**, utilisez
+    [mother-rebirth](https://github.com/oportier/mother-rebirth), un petit programme indépendant :
+    branchez la Mother sur un port Ethernet de l'ordinateur (un adaptateur USB-Ethernet convient), puis
+    `sudo python3 mother_rebirth.py --to 192.168.0.10 --lang fr` avec l'adresse de votre station. Il lui
+    donne cette adresse, vérifie qu'elle l'appelle, puis vous dit de la rebrancher sur la box. Un réglage
+    DNS de votre box ne suffit pas : la Mother interroge directement le DNS de Google (8.8.8.8).
+  - mother-rebirth sert aussi quand la station **change d'adresse** et que l'ancienne n'est plus
+    disponible : il lit sur le câble l'adresse que la Mother appelle et lui donne la nouvelle.
 
-**Ne réinitialisez pas une Mother qui fonctionne** : sans les fichiers de sons et d'animations de la
-bibliothèque, une Mother réinitialisée reste muette (voir [docs/library.md](docs/library.md)).
+**Ne réinitialisez pas une Mother qui fonctionne.** Une Mother réinitialisée a perdu ses sons et ses
+animations : la station les lui renvoie à sa première connexion (une à trois minutes, « Démarrage en
+cours » sur le tableau de bord), **à condition d'avoir une bibliothèque** (`library_dir`, section 1) ;
+sinon elle reste muette.
 
 ## 8. Sauvegarde et mother-hub
 

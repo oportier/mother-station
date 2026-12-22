@@ -22,6 +22,26 @@ Animation ids: `idle newstate nonetwork noplateform noregistration registration 
 The layout of the original package also works, with one folder per library version
 (`sound/00102/wakeup.wav`, `animation/00103/idle.json`): the newest version that has the file is used.
 
+## Getting the original package
+
+The original Sen.se files are not part of this project. They are published by the
+[freemother](https://github.com/ccarlo64/freemother) project (carlo64, 2018), from which you can fetch
+them yourself, under your own responsibility: they remain the property of their authors.
+
+From the `mother-station` folder (the `sound_e_animation/` folder it creates is ignored by git):
+
+```
+curl -L -o sound_e_animation.zip https://raw.githubusercontent.com/ccarlo64/freemother/d5ffdec4078525f90d4be4db868c2b4c1b7a1f9e/ver_11/sound_e_animation.zip
+shasum -a 256 sound_e_animation.zip      # Linux: sha256sum sound_e_animation.zip
+unzip sound_e_animation.zip
+```
+
+The fingerprint must be `61bbaa938d65f72089af9760707e83d0cd24c0ca27f028761715115e30afb0e3`
+(31 sounds and 33 animations, a 1.2 MB archive). Then:
+
+- on a Pi or a Linux computer: `sudo bash deploy/install.sh … --library sound_e_animation`;
+- on a Mac: `library_dir = "./sound_e_animation"` in `config.toml`, then restart the station.
+
 The same files let the web interface play sounds **in the browser** (🎧 buttons: sounds, alarms, the sound
 of each alert) and play the sound of an alert when it reaches the browser.
 

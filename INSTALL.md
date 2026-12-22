@@ -41,7 +41,20 @@ cd mother-station
 Without git, download the repository's ZIP archive ("Code" then "Download ZIP" on GitHub), unzip it and
 open a terminal in the `mother-station` folder.
 
-> The repository is still private: you need an invitation.
+### Get the sounds and animations (recommended)
+
+Mother station ships **no sounds**: the original files belong to their authors. A Mother that kept hers
+does not need them; a **new or reset** Mother stays silent without them, and the dashboard cannot play
+them. They are published by the [freemother](https://github.com/ccarlo64/freemother) project; download
+them yourself, under your own responsibility, into the `mother-station` folder:
+
+```bash
+curl -L -o sound_e_animation.zip https://raw.githubusercontent.com/ccarlo64/freemother/d5ffdec4078525f90d4be4db868c2b4c1b7a1f9e/ver_11/sound_e_animation.zip
+unzip sound_e_animation.zip
+```
+
+The `sound_e_animation` folder this creates is never sent to git. Checking the archive and details:
+[docs/library.md](docs/library.md).
 
 ## 2. Raspberry Pi (recommended)
 
@@ -66,7 +79,9 @@ Tested target: **Raspberry Pi OS Bookworm** (Lite is enough), the Pi connected t
 ```bash
 git clone https://github.com/oportier/mother-station.git
 cd mother-station
-sudo bash deploy/install.sh --address 192.168.0.10
+curl -L -o sound_e_animation.zip https://raw.githubusercontent.com/ccarlo64/freemother/d5ffdec4078525f90d4be4db868c2b4c1b7a1f9e/ver_11/sound_e_animation.zip
+unzip sound_e_animation.zip
+sudo bash deploy/install.sh --address 192.168.0.10 --library sound_e_animation
 ```
 
 The installer:
@@ -74,6 +89,7 @@ The installer:
 - installs Python, `dnsmasq` and `nftables` if needed;
 - copies the program to `/opt/mother-station` and keeps data in `/var/lib/mother-station`;
 - writes the settings to `/etc/mother-station/config.toml`;
+- copies the sounds and animations (`--library`) to `/var/lib/mother-station/library`;
 - prepares the **setup port** on `eth0` (network `192.168.50.x`) for new Mothers;
 - creates and starts the `mother-station` service, which starts again with the Pi;
 - asks for the **password** of the web interface.
@@ -85,7 +101,9 @@ Useful options:
 | `--address IP` | the Pi's address on your network (required) |
 | `--lan-if IF` | interface connected to the router (default `wlan0`; `eth0` if the Pi uses a cable) |
 | `--setup-if IF` | setup port for Mothers (default `eth0`); `none` to go without, required when the Pi reaches the router through `eth0` |
-| `--library DIR` | your sound and animation library (see [docs/library.md](docs/library.md)) |
+| `--library DIR` | your sound and animation library (see [docs/library.md](docs/library.md), which gives the command to download the original one) |
+| `--data DIR` | take over the data of another station (see "Moving a station") |
+| `--rfxcom PORT` | RFXCOM 433 MHz radio receiver: `auto` or its port (see "433 MHz radio sensors") |
 | `--import DIR` | import data from the 2026 prototype (`mother.db`, `applications.json`) |
 | `--port N` | HTTP port (default 80; a Mother calls port 80) |
 
@@ -98,7 +116,8 @@ sudo systemctl restart mother-station         # after editing config.toml
 ```
 
 **Update**: `cd mother-station && git pull && sudo bash deploy/install.sh --address 192.168.0.10`.
-Your settings (`config.toml`) and data are kept.
+Your settings (`config.toml`), data and sound library are kept: no need to give `--library` or `--data`
+again.
 
 **Back up**: copy the `/var/lib/mother-station` folder (database and password).
 
@@ -111,8 +130,18 @@ NetworkManager is not needed:
 
 ```bash
 ip -br addr                                   # find the interface connected to the router (eth0, enp3s0, wlan0…)
-sudo bash deploy/install.sh --address 192.168.0.10 --lan-if enp3s0 --setup-if none
+sudo bash deploy/install.sh --address 192.168.0.10 --lan-if enp3s0 --setup-if none --library sound_e_animation
 ```
+
+Tested on an Ubuntu mini PC and on an Intel Compute Stick running Debian 13:
+
+- **No SSH server** after a desktop installation: `sudo apt install -y openssh-server`, then connect from
+  your computer (`ssh user@address`), where copy and paste work.
+- **Wi-Fi only computer**: give its Wi-Fi interface (`--lan-if wlp2s0`, name shown by `ip -br addr`) and
+  turn Wi-Fi power saving off, which makes the Mother's connection unstable. With NetworkManager:
+  `nmcli connection modify "NETWORK_NAME" 802-11-wireless.powersave 2`.
+- **A third-party repository in error** (`apt-get update` failing on a PPA) no longer stops the
+  installation: it goes on with a warning.
 
 On other distributions (Fedora, Arch…), run the station by hand (see the macOS section, the commands
 are the same), or adapt `deploy/mother-station.service`: it allows port 80 without root
@@ -123,11 +152,13 @@ If a firewall is active, open port 80 **to your local network only**, for exampl
 
 ### Moving a station (from a Mac to a Pi or a mini PC)
 
-1. On the old computer, restart the station with the **new address** so the Mother remembers it
-   (`MOTHER_STATION_PUBLIC_ADDRESS=192.168.0.20`), wait for her to reconnect, then **stop the station**
-   (Ctrl+C).
+1. Simplest: give the new computer **the same address** as the old one, reserved in the router; the
+   Mother has nothing to learn. Otherwise, on the old computer, restart the station with the **new
+   address** so the Mother remembers it (`MOTHER_STATION_PUBLIC_ADDRESS=192.168.0.20`), wait for her to
+   reconnect, then **stop the station** (Ctrl+C) and do not start it again.
 2. Pack the program, the data and the sound library:
-   `bash deploy/pack.sh --data ./data --library ./sound_e_animation`
+   `bash deploy/pack.sh --data ./data --library ./sound_e_animation` (the personal messages of
+   `data/sounds` go with the data)
 3. Copy `mother-station-pack.tgz` to the new computer, then:
    ```bash
    tar -xzf mother-station-pack.tgz && cd mother-station
@@ -170,8 +201,8 @@ ignores it:
 data_dir = "./data"
 # Address Mothers must remember (the Mac's). Empty: the Mother keeps her own.
 public_address = "192.168.0.10"
-# Optional: your sound library (see docs/library.md)
-# library_dir = "../sound_e_animation"
+# Sounds and animations, downloaded as shown in section 1 (see docs/library.md)
+library_dir = "./sound_e_animation"
 ```
 
 ### 4.3 Run
@@ -262,12 +293,18 @@ A Mother remembers her server's address (`serverUrl`). Two cases:
     open `http://<Pi address>/setup` and follow the steps. The station answers her lookup and gives her
     its address on your network. Then plug the Mother back into your router. `public_address` must be
     set (the installer does it with `--address`).
-  - On **macOS, Windows or Linux without a setup port**, there is no simple way: the Mother queries
-    Google's DNS (8.8.8.8) directly, so a DNS setting in your router is not enough. Use a Raspberry Pi,
-    or a Linux machine with a second Ethernet port installed with `deploy/install.sh` and its setup port.
+  - On **macOS or Linux without a setup port**, use [mother-rebirth](https://github.com/oportier/mother-rebirth),
+    a small standalone program: plug the Mother into an Ethernet port of the computer (a USB-Ethernet
+    adapter works), then run `sudo python3 mother_rebirth.py --to 192.168.0.10` with your station's
+    address. It gives her that address, checks that she calls it, then tells you to plug her back into
+    the router. A DNS setting in your router is not enough: the Mother queries Google's DNS (8.8.8.8)
+    directly.
+  - mother-rebirth also helps when the station **changes address** and the old one is gone: it reads off
+    the cable the address the Mother calls and gives her the new one.
 
-**Do not reset a Mother that works**: without the sound and animation files of the library, a reset
-Mother stays silent (see [docs/library.md](docs/library.md)).
+**Do not reset a Mother that works.** A reset Mother has lost her sounds and animations: the station
+sends them back at her first connection (one to three minutes, "Starting" on the dashboard), **provided
+it has a library** (`library_dir`, section 1); otherwise she stays silent.
 
 ## 8. Backup and mother-hub
 

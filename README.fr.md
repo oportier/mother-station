@@ -60,7 +60,7 @@ service `mother-station`, le fichier de réglages `/etc/mother-station/config.to
 de passe de l'interface.
 
 Options : `--import DOSSIER` (données du prototype de 2026), `--library DOSSIER` (votre bibliothèque
-de sons, voir [docs/library.md](docs/library.md)), `--setup-if none` (pas de port d'installation),
+de sons, voir [docs/library.md](docs/library.md) pour télécharger celle d'origine), `--setup-if none` (pas de port d'installation),
 `--lan-if`, `--port`. Désinstallation : `sudo bash deploy/uninstall.sh` (avec `--purge` pour effacer
 les données).
 
