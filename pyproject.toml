@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mother-station"
+version = "0.1.0"
+description = "Local server for Sen.se Mother hubs and Motion Cookies"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+# encrypted automatic backups to mother-hub (Raspberry Pi OS: sudo apt install python3-cryptography)
+hub = ["cryptography>=3.4"]
+
+[project.scripts]
+mother-station = "mother_station.__main__:main"
+
+[tool.setuptools]
+packages = ["mother_station"]
+
+[tool.setuptools.package-data]
+mother_station = ["web/*.html", "web/static/*"]

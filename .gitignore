@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+password
+.DS_Store
+/library/
+/config.toml
+# Sen.se sounds and animations: never published (see docs/library.md)
+/sound_e_animation/
+# other local data folders and generated packs (they can hold a database and a password)
+/data-*/
+*.tgz

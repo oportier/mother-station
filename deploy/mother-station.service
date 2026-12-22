@@ -1,0 +1,28 @@
+[Unit]
+Description=Mother station (local server for Sen.se Mother hubs)
+After=network-online.target mother-station-network.service
+Wants=network-online.target
+
+[Service]
+User=mother-station
+Group=mother-station
+Environment=PYTHONPATH=/opt/mother-station
+Environment=MOTHER_STATION_CONFIG=/etc/mother-station/config.toml
+ExecStart=/usr/bin/python3 -m mother_station serve
+Restart=always
+RestartSec=5
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/mother-station
+
+[Install]
+WantedBy=multi-user.target
