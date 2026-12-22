@@ -93,7 +93,8 @@ python3 -m unittest discover -s tests -v
 ## Remerciements
 
 Le protocole a été compris à partir de nos propres captures réseau, avec l'aide des travaux publiés
-par la communauté du forum Nabaztag (notamment le projet « free mother » de carlo64, en 2018).
+par la communauté du [forum Nabaztag](https://nabaztag.forumactif.fr/t15361-free-mother) (notamment le
+projet [freemother](https://github.com/ccarlo64/freemother) de carlo64, en 2018).
 Mother station ne réutilise pas le code de ce projet.
 
 ## Licence

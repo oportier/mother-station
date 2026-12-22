@@ -104,7 +104,8 @@ Layout: `mother_station/` (protocol, store, hub, apps, server, simulator), `moth
 ## Acknowledgements
 
 The protocol was understood from our own network captures, with the help of earlier public work by
-the Nabaztag forum community (notably carlo64's 2018 "free mother" project). Mother station does not
+the [Nabaztag forum](https://nabaztag.forumactif.fr/t15361-free-mother) community (notably carlo64's 2018
+[freemother](https://github.com/ccarlo64/freemother) project). Mother station does not
 reuse that project's code.
 
 ## Licence
