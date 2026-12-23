@@ -105,7 +105,8 @@ Useful options:
 | `--data DIR` | take over the data of another station (see "Moving a station") |
 | `--rfxcom PORT` | RFXCOM 433 MHz radio receiver: `auto` or its port (see "433 MHz radio sensors") |
 | `--import DIR` | import data from the 2026 prototype (`mother.db`, `applications.json`) |
-| `--port N` | HTTP port (default 80; a Mother calls port 80) |
+| `--port N` | the Mothers' port, plain HTTP (default 80; another port is given to the Mother with mother-rebirth: `--to ADDRESS:PORT`) |
+| `--https-port N` | web interface in https on this port, e.g. 443 (see "Web interface in https") |
 
 ### 2.3 Day to day
 
@@ -262,8 +263,9 @@ On the first run, **Windows Firewall** asks to allow Python: tick **Private netw
 
 ### Choosing the port (development)
 
-To develop or try it out, the station can listen on a port other than 80. A real Mother will not find it
-(she always calls port 80), but the browser and the simulated Mother will.
+To develop or try it out, the station can listen on a port other than 80. A real Mother calls port 80
+unless she was given another one with mother-rebirth (`--to ADDRESS:PORT`, verified with 8080); the
+browser and the simulated Mother find the station on any port.
 
 ```bash
 python3 -m mother_station serve --port 8080          # then http://localhost:8080/
@@ -280,6 +282,28 @@ The port can be set in three places, the first one winning:
 
 At startup, the log shows the dashboard address (`Dashboard: http://localhost:8080/`). If the port is
 already taken, the station says so and stops. mother-hub uses port 8000 in development.
+
+### Web interface in https (to record messages with the microphone)
+
+Browsers only open the microphone on an https page (or on `http://localhost`). The station can serve
+its interface in https on a second port, while the Mothers stay on plain HTTP on theirs (their firmware
+knows no encryption). In `config.toml`:
+
+```toml
+port = 80          # the Mothers (HTTP)
+https_port = 443   # the web interface (https)
+```
+
+Then `sudo systemctl restart mother-station` (or `--https-port 443` when installing).
+
+- A browser opening `http://station/` is sent to `https://station/`; the Mothers are not affected.
+- With nothing else set, the station makes its own certificate (in `data_dir/tls/`) for its name,
+  `localhost` and its addresses; it is made again when the address changes. The browser warns once
+  ("connection is not private"): accept it for this address. To check it is your station's, compare
+  its SHA-256 fingerprint with the one in the log (`https certificate …, SHA-256 fingerprint …`).
+- For a certificate trusted without warning (your own authority, or `tailscale cert` when the station
+  is on Tailscale): `tls_cert = "/path/station.crt"` and `tls_key = "/path/station.key"`.
+- Needs `python3-cryptography` (installed by `install.sh`) or the `openssl` command.
 
 ## 7. Moving your Mother to the station
 

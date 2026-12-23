@@ -12,12 +12,13 @@
 #                       moved from a Mac; stop that station first. Refused if this station already has data
 #   --import DIR        import data from the 2026 prototype (mother.db, applications.json)
 #   --library DIR       folder with your own sound/animation library (see docs/library.md)
-#   --port N            HTTP port (default: 80; Mothers call port 80)
+#   --port N            the Mothers' port, plain HTTP (default: 80; Mothers call port 80 unless told otherwise)
+#   --https-port N      web interface in https on this port, e.g. 443 (the browser's microphone needs it)
 #   --rfxcom PORT       RFXCOM RFXtrx433 receiver for 433 MHz sensors (Oregon, OWL): "auto" or its device,
 #                       e.g. /dev/ttyUSB0. Gives the service access to USB serial ports only
 set -euo pipefail
 
-ADDRESS=""; LAN_IF="wlan0"; SETUP_IF="eth0"; IMPORT=""; LIBRARY=""; PORT=80; DATA_FROM=""; RFXCOM=""
+ADDRESS=""; LAN_IF="wlan0"; SETUP_IF="eth0"; IMPORT=""; LIBRARY=""; PORT=80; HTTPS_PORT=0; DATA_FROM=""; RFXCOM=""
 SETUP_NET="192.168.50"; SETUP_IP="$SETUP_NET.1"
 APP=/opt/mother-station; DATA=/var/lib/mother-station; CONF=/etc/mother-station; USER_NAME=mother-station
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,7 +38,8 @@ while [[ $# -gt 0 ]]; do
     --library)  LIBRARY="$2"; shift 2 ;;
     --rfxcom)   RFXCOM="$2"; shift 2 ;;
     --port)     PORT="$2"; shift 2 ;;
-    -h|--help)  sed -n '2,16p' "$0"; exit 0 ;;
+    --https-port) HTTPS_PORT="$2"; shift 2 ;;
+    -h|--help)  sed -n '2,18p' "$0"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -106,6 +108,8 @@ if [[ ! -f "$CONF/config.toml" ]]; then
 # Mother station settings. After a change: sudo systemctl restart mother-station
 host = "0.0.0.0"
 port = $PORT
+# Web interface in https on this port (0: none). The Mothers stay on plain HTTP on the port above.
+https_port = $HTTPS_PORT
 # Address Mothers must remember (the Pi on your home network)
 public_address = "$ADDRESS"
 data_dir = "$DATA"
@@ -121,6 +125,14 @@ EOF
   ok "written"
 else
   warn "kept the existing file (edit it by hand if needed)"
+fi
+if [[ "$HTTPS_PORT" != 0 ]]; then
+  if grep -q '^https_port' "$CONF/config.toml"; then
+    sed -i "s|^https_port.*|https_port = $HTTPS_PORT|" "$CONF/config.toml"
+  else
+    printf '\n# Web interface in https on this port. The Mothers stay on plain HTTP on "port".\nhttps_port = %s\n' "$HTTPS_PORT" >> "$CONF/config.toml"
+  fi
+  ok "web interface in https on port $HTTPS_PORT"
 fi
 if [[ -n "$RFXCOM" ]]; then
   if grep -q '^rfxcom_port' "$CONF/config.toml"; then
@@ -246,13 +258,20 @@ if [[ "$SETUP_IF" == none ]]; then
 else
   SETUP_LINE=" • New Mother: plug her into the $SETUP_IF port of this computer and follow /setup."
 fi
+if [[ "$HTTPS_PORT" != 0 ]]; then
+  WEB="https://$ADDRESS"; [[ "$HTTPS_PORT" == 443 ]] || WEB="$WEB:$HTTPS_PORT"
+  SETUP_LINE="$SETUP_LINE
+ • https: the browser warns once about the station's own certificate; its fingerprint is in the log."
+else
+  WEB="http://$ADDRESS"; [[ "$PORT" == 80 ]] || WEB="$WEB:$PORT"
+fi
 cat <<EOF
 
 =============================================================================
  Mother station is installed.
 
-   Dashboard        http://$ADDRESS/        (or http://$(hostname).local/)
-   Set up a Mother  http://$ADDRESS/setup
+   Dashboard        $WEB/        (or ${WEB/$ADDRESS/$(hostname).local}/)
+   Set up a Mother  $WEB/setup
 
  • Reserve $ADDRESS for this computer in your router (fixed DHCP lease).
 $SETUP_LINE

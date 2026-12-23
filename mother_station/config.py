@@ -45,9 +45,17 @@ def parse_simple_toml(text: str) -> dict:
 
 @dataclass
 class Settings:
-    # Where the HTTP/WebSocket server listens. A Mother always calls port 80 unless told otherwise.
+    # Where the HTTP/WebSocket server listens. A Mother calls port 80 unless told otherwise (serverPort;
+    # mother-rebirth --to ADDRESS:PORT). The Mothers always use plain HTTP on this port.
     host: str = "0.0.0.0"
     port: int = 80
+    # Web interface in HTTPS on this port (e.g. 443), needed by browsers for the microphone. 0: no HTTPS.
+    # When set, a browser that opens the plain port is sent to HTTPS; the Mothers stay on `port`.
+    https_port: int = 0
+    # Certificate and key for HTTPS (e.g. from your own authority or `tailscale cert`). Empty: the station
+    # makes its own self-signed certificate in data_dir/tls/.
+    tls_cert: Path | None = None
+    tls_key: Path | None = None
     # Address announced to Mothers as their server (stored in the Mother's memory as serverUrl).
     # Leave empty to keep whatever the Mother already uses.
     public_address: str = ""

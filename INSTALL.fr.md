@@ -107,7 +107,8 @@ Options utiles :
 | `--data DOSSIER` | reprendre les données d'une autre station (voir « Déménager une station ») |
 | `--rfxcom PORT` | récepteur radio 433 MHz RFXCOM : `auto` ou son port (voir « Sondes radio ») |
 | `--import DOSSIER` | reprendre les données du prototype de 2026 (`mother.db`, `applications.json`) |
-| `--port N` | port HTTP (par défaut 80 ; une Mother appelle le port 80) |
+| `--port N` | port des Mother, en HTTP (par défaut 80 ; un autre port se donne à la Mother avec mother-rebirth : `--to ADRESSE:PORT`) |
+| `--https-port N` | interface web en https sur ce port, par exemple 443 (voir « Interface en https ») |
 
 ### 2.3 Au quotidien
 
@@ -268,8 +269,9 @@ privés** seulement. Ouvrez ensuite `http://localhost/`.
 
 ### Choisir le port (développement)
 
-Pour développer ou essayer, la station peut écouter sur un autre port que 80. Une vraie Mother ne la
-trouvera pas (elle appelle toujours le port 80), mais le navigateur et la Mother simulée, oui.
+Pour développer ou essayer, la station peut écouter sur un autre port que 80. Une vraie Mother appelle
+le port 80, sauf si on lui en a donné un autre avec mother-rebirth (`--to ADRESSE:PORT`, vérifié avec
+8080) ; le navigateur et la Mother simulée trouvent la station sur n'importe quel port.
 
 ```bash
 python3 -m mother_station serve --port 8080          # puis http://localhost:8080/
@@ -287,6 +289,30 @@ Le port se règle de trois façons, la première l'emportant sur les suivantes :
 Au démarrage, le journal affiche l'adresse du tableau de bord (`Dashboard: http://localhost:8080/`).
 Si le port est déjà pris, la station l'indique et s'arrête. mother-hub, en développement, utilise le
 port 8000.
+
+### Interface en https (pour enregistrer des messages au micro)
+
+Les navigateurs n'ouvrent le micro que sur une page en https (ou sur `http://localhost`). La station
+peut donc servir son interface en https sur un second port, tandis que les Mother restent en HTTP
+simple sur le leur (leur firmware ne connaît pas le chiffrement). Dans `config.toml` :
+
+```toml
+port = 80          # les Mother (HTTP)
+https_port = 443   # l'interface web (https)
+```
+
+Puis `sudo systemctl restart mother-station` (ou `--https-port 443` à l'installation).
+
+- Un navigateur qui ouvre `http://station/` est renvoyé vers `https://station/` ; les Mother ne
+  sont pas concernées.
+- Sans autre réglage, la station fabrique son propre certificat (dans `data_dir/tls/`) pour son nom,
+  `localhost` et ses adresses ; il est refait si l'adresse change. Le navigateur prévient une fois
+  (« connexion non privée ») : acceptez-le pour cette adresse. Pour vérifier que c'est bien celui de
+  votre station, comparez son empreinte SHA-256 avec celle du journal
+  (`https certificate …, SHA-256 fingerprint …`).
+- Pour un certificat reconnu sans avertissement (votre propre autorité, ou `tailscale cert` si la
+  station est sur Tailscale) : `tls_cert = "/chemin/station.crt"` et `tls_key = "/chemin/station.key"`.
+- Il faut `python3-cryptography` (installé par `install.sh`) ou la commande `openssl`.
 
 ## 7. Passer votre Mother sur la station
 

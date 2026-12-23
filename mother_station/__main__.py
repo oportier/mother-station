@@ -106,12 +106,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         asyncio.run(serve(settings))
     except PermissionError:
-        print(f"Cannot listen on port {settings.port}: run with sudo, or choose another port "
+        ports = f"{settings.port}" + (f" or {settings.https_port}" if settings.https_port else "")
+        print(f"Cannot listen on port {ports}: run with sudo, or choose another port "
               "(serve --port 8080, or port = 8080 in config.toml).", file=sys.stderr)
         return 1
     except OSError as exc:
         if exc.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", -1)):
-            print(f"Port {settings.port} is already in use by another program: stop it, or choose another port "
+            ports = f"{settings.port}" + (f" or {settings.https_port}" if settings.https_port else "")
+            print(f"Port {ports} is already in use by another program: stop it, or choose another port "
                   "(serve --port 8080, or port = 8080 in config.toml).", file=sys.stderr)
             return 1
         raise

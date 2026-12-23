@@ -1,4 +1,5 @@
-"""HTTP + WebSocket server on a single port: Mothers, the web interface and its JSON API."""
+"""HTTP + WebSocket server: Mothers, the web interface and its JSON API, on one port; optionally the web
+interface in HTTPS on a second port (the Mothers stay on plain HTTP)."""
 
 from __future__ import annotations
 
@@ -50,6 +51,7 @@ class Request:
         self.query = dict(urllib.parse.parse_qsl(url.query))
         self.headers = headers
         self.body = body
+        self.secure = False          # received on the HTTPS port
 
     def cookie(self, name: str) -> str | None:
         for part in self.headers.get("cookie", "").split(";"):
@@ -73,32 +75,44 @@ class Station:
         self.hub = Hub(settings, self.store)
         self.sessions = Sessions(settings.password_file)
         self.server: asyncio.base_events.Server | None = None
+        self.tls_server: asyncio.base_events.Server | None = None
 
     async def start(self) -> None:
         self.hub.start()
         self.server = await asyncio.start_server(self._client, self.settings.host, self.settings.port)
         log.info("Mother station %s listening on %s:%s, data in %s", __version__, self.settings.host,
                  self.settings.port, self.settings.data_dir)
-        suffix = "" if self.settings.port == 80 else f":{self.settings.port}"
-        log.info("Dashboard: http://localhost%s/", suffix)
+        if self.settings.https_port:
+            from . import tls
+            context, cert = tls.server_context(self.settings)
+            self.tls_server = await asyncio.start_server(lambda r, w: self._client(r, w, secure=True),
+                                                         self.settings.host, self.settings.https_port, ssl=context)
+            suffix = "" if self.settings.https_port == 443 else f":{self.settings.https_port}"
+            log.info("Dashboard: https://localhost%s/ (Mothers: http, port %s)", suffix, self.settings.port)
+            log.info("https certificate %s, SHA-256 fingerprint %s", cert, tls.fingerprint(cert))
+        else:
+            suffix = "" if self.settings.port == 80 else f":{self.settings.port}"
+            log.info("Dashboard: http://localhost%s/", suffix)
         if self.settings.port != 80:
-            log.warning("Port %s: a real Mother calls port 80, so only the browser and the simulator "
-                        "(simulate --port %s) reach this station", self.settings.port, self.settings.port)
+            log.warning("Port %s: Mothers call port 80 unless they were given this one "
+                        "(mother-rebirth --to ADDRESS:%s)", self.settings.port, self.settings.port)
         if not self.settings.public_address:
             log.warning("public_address is empty: Mothers keep the server address they already know")
 
     async def stop(self) -> None:
         await self.hub.stop()
-        if self.server:
-            self.server.close()
-            await self.server.wait_closed()
+        for server in (self.server, self.tls_server):
+            if server:
+                server.close()
+                await server.wait_closed()
 
     # --- connection handling ---------------------------------------------------------------------
 
-    async def _client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def _client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, secure: bool = False) -> None:
         try:
             head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), HEADER_TIMEOUT)
-        except (asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, ConnectionError):
+        except (asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, ConnectionError,
+                OSError):         # OSError: a browser that refused the certificate during the TLS handshake
             writer.close()
             return
         lines = head.decode("latin-1").split("\r\n")
@@ -129,8 +143,13 @@ class Station:
             writer.close()
             return
         request = Request(parts[0].upper(), parts[1], headers, body)
+        request.secure = secure
         peer = writer.get_extra_info("peername")
         request.peer = peer[0] if peer else ""
+        if self.settings.https_port and not secure and not LIBRARY_FILE.match(request.path):
+            # the plain port is the Mothers' (websocket, library); a browser is sent to the HTTPS interface
+            await self._respond(writer, 302, "", {"Location": self.https_url(request)})
+            return
         try:
             status, payload, extra = await self.route(request)
         except Exception:
@@ -141,6 +160,15 @@ class Station:
             peer = writer.get_extra_info("peername")
             log.info("%s %s from %s: %s", request.method, parts[1][:120], peer[0] if peer else "?", status)
         await self._respond(writer, status, payload, extra)
+
+    def https_url(self, req: Request) -> str:
+        host = req.headers.get("host", "") or self.settings.public_address or "localhost"
+        host = host.rsplit(":", 1)[0] if not host.endswith("]") and host.count(":") == 1 else host
+        if host.startswith("[") and "]:" in host:
+            host = host.split("]:", 1)[0] + "]"
+        port = "" if self.settings.https_port == 443 else f":{self.settings.https_port}"
+        target = req.path + (("?" + urllib.parse.urlencode(req.query)) if req.query else "")
+        return f"https://{host}{port}{target}"
 
     async def _respond(self, writer, status: int, payload, extra: dict | None = None) -> None:
         extra = dict(extra or {})
@@ -203,7 +231,8 @@ class Station:
         path = req.path
         if path == "/api/logout" and req.method == "POST":
             self.sessions.logout(req.cookie(COOKIE_NAME))
-            return 200, {"ok": True}, {"Set-Cookie": f"{COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"}
+            return 200, {"ok": True}, {"Set-Cookie": f"{COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"
+                                                     + ("; Secure" if req.secure else "")}
         if path == "/api/status" and req.method == "GET":
             return 200, self.status(), {}
         if path == "/api/hub" and req.method == "GET":
@@ -388,6 +417,8 @@ class Station:
         if not token:
             return 401, {"error": "wrong password"}, {}
         cookie = f"{COOKIE_NAME}={token}; Path=/; Max-Age={SESSION_DAYS * 86400}; HttpOnly; SameSite=Strict"
+        if req.secure:
+            cookie += "; Secure"
         return 200, {"ok": True}, {"Set-Cookie": cookie}
 
     # --- files -----------------------------------------------------------------------------------
